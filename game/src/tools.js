@@ -24,12 +24,17 @@ export class Tools {
     this.cam = cam;
     this.canvas = canvas;
     this.hooks = hooks; // {onChange(), onSpawn(), isPlaying()}
-    this.mode = 'grab'; // 'grab' | part key | 'rope' | 'erase' | 'pan'
+    this.mode = 'grab'; // 'grab' | part key | 'rope' | 'erase' | 'pan' | 'launch'
     this.ghostAngle = 0;
-    this.dragging = null;   // {body, offsets:[{p,dx,dy}], mx, my}
+    this.dragging = null;   // {body, offsets:[{p,dx,dy}], mx, my} (simulate-mode spring grab)
+    this.buildDrag = null;  // {body, offX, offY} (build-mode kinematic move)
+    this.gizmo = null;      // {type:'rotate'|'scale', body, cx, cy, lastAngle, lastDist}
+    this.launchAim = null;  // {x, y, vx, vy} while aiming the launch tool
     this.panning = null;
     this.ropeStart = null;  // {body, particle}
     this.selected = null;
+    this.snap = false;      // snap-to-grid for placement + build moves
+    this.snapSize = 20;
     this.history = [];
     this.mouse = { x: 0, y: 0, wx: 0, wy: 0 };
     this.bind();
@@ -54,9 +59,72 @@ export class Tools {
     window.addEventListener('keydown', e => this.onKey(e));
   }
 
+  get buildMode() { return this.hooks.isBuildMode && this.hooks.isBuildMode(); }
+
+  snapPt(x, y) {
+    if (!this.snap) return { x, y };
+    const s = this.snapSize;
+    return { x: Math.round(x / s) * s, y: Math.round(y / s) * s };
+  }
+
+  // where the placement ghost sits (snapped when snap is on)
+  ghostPos() { return this.snapPt(this.mouse.wx, this.mouse.wy); }
+
+  rotateBody(b, angle) {
+    const cx = b.cx, cy = b.cy;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    for (const p of b.parts) {
+      const dx = p.x - cx, dy = p.y - cy;
+      p.x = cx + dx * c - dy * s;
+      p.y = cy + dx * s + dy * c;
+      p.px = p.x; p.py = p.y; // build edits leave the body at rest
+    }
+    b.angle = (b.angle || 0) + angle;
+    b.wake();
+  }
+
+  scaleBody(b, factor) {
+    factor = Math.max(0.5, Math.min(2, factor));
+    const cx = b.cx, cy = b.cy;
+    for (const p of b.parts) {
+      p.x = cx + (p.x - cx) * factor;
+      p.y = cy + (p.y - cy) * factor;
+      p.px = p.x; p.py = p.y;
+    }
+    for (const l of b.links) l.rest *= factor;
+    if (b.kind === 'ball') b.radius *= factor;
+    else { b.w *= factor; b.h *= factor; }
+    b.wake();
+  }
+
+  // gizmo geometry for the selected body (build mode): a ring with a
+  // rotate handle on top and a scale handle at the lower-right diagonal
+  gizmoHandles(b) {
+    const cx = b.cx, cy = b.cy;
+    const R = (b.kind === 'ball' ? b.radius : Math.hypot(b.w, b.h) / 2) + 22;
+    return {
+      cx, cy, R,
+      rotate: { x: cx, y: cy - R },
+      scale: { x: cx + R * 0.707, y: cy + R * 0.707 },
+    };
+  }
+
   onKey(e) {
-    if (e.key === 'q' || e.key === 'Q') this.ghostAngle -= Math.PI / 12;
-    if (e.key === 'e' || e.key === 'E') this.ghostAngle += Math.PI / 12;
+    if (e.key === 'q' || e.key === 'Q') {
+      if (this.buildMode && this.selected) { this.snapshot(); this.rotateBody(this.selected, -Math.PI / 12); this.hooks.onChange(); }
+      else this.ghostAngle -= Math.PI / 12;
+    }
+    if (e.key === 'e' || e.key === 'E') {
+      if (this.buildMode && this.selected) { this.snapshot(); this.rotateBody(this.selected, Math.PI / 12); this.hooks.onChange(); }
+      else this.ghostAngle += Math.PI / 12;
+    }
+    if (this.buildMode && this.selected && (e.key === '+' || e.key === '=' || e.key === ']')) {
+      this.snapshot(); this.scaleBody(this.selected, 1.12); this.hooks.onChange();
+    }
+    if (this.buildMode && this.selected && (e.key === '-' || e.key === '_' || e.key === '[')) {
+      this.snapshot(); this.scaleBody(this.selected, 1 / 1.12); this.hooks.onChange();
+    }
+    if (e.key === 'g' || e.key === 'G') { this.snap = !this.snap; this.hooks.onChange(); }
     if ((e.key === 'Delete' || e.key === 'Backspace') && this.selected) {
       this.snapshot();
       this.world.remove(this.selected);
@@ -137,6 +205,27 @@ export class Tools {
       return;
     }
 
+    if (this.mode === 'launch') {
+      // slingshot: drag back from the muzzle, release to fire
+      this.launchAim = { x: wx, y: wy, vx: 0, vy: 0 };
+      return;
+    }
+
+    // build mode: gizmo handles of the selected body win over everything
+    if (this.buildMode && this.selected && this.mode === 'grab') {
+      const h = this.gizmoHandles(this.selected);
+      if (Math.hypot(wx - h.rotate.x, wy - h.rotate.y) < 14) {
+        this.snapshot();
+        this.gizmo = { type: 'rotate', body: this.selected, cx: h.cx, cy: h.cy, lastAngle: Math.atan2(wy - h.cy, wx - h.cx) };
+        return;
+      }
+      if (Math.hypot(wx - h.scale.x, wy - h.scale.y) < 14) {
+        this.snapshot();
+        this.gizmo = { type: 'scale', body: this.selected, cx: h.cx, cy: h.cy, lastDist: Math.max(8, Math.hypot(wx - h.cx, wy - h.cy)) };
+        return;
+      }
+    }
+
     if (this.mode === 'rope') {
       const b = this.bodyAt(wx, wy);
       if (!b) return;
@@ -157,9 +246,10 @@ export class Tools {
     }
 
     if (this.mode !== 'grab') {
-      // place a part
+      // place a part (snapped to the grid when snap is on)
       this.snapshot();
-      const placed = spawnPart(this.world, this.mode, wx, wy, this.ghostAngle);
+      const pt = this.snapPt(wx, wy);
+      const placed = spawnPart(this.world, this.mode, pt.x, pt.y, this.ghostAngle);
       if (placed) { sfxPlace(); this.hooks.onSpawn(); this.hooks.onChange(); }
       return;
     }
@@ -167,7 +257,11 @@ export class Tools {
     // grab mode
     const b = this.bodyAt(wx, wy);
     this.selected = b;
-    if (b && !b.isStatic) {
+    if (b && this.buildMode) {
+      // kinematic move: the body follows the cursor exactly, at rest
+      this.buildDrag = { body: b, offX: b.cx - wx, offY: b.cy - wy };
+      b.wake();
+    } else if (b && !b.isStatic) {
       b.wake();
       this.dragging = {
         body: b,
@@ -187,14 +281,78 @@ export class Tools {
       this.panning = { sx, sy };
       return;
     }
+    if (this.launchAim) {
+      const POWER = 0.05; // per-substep velocity per pixel of pull
+      let vx = (this.launchAim.x - wx) * POWER;
+      let vy = (this.launchAim.y - wy) * POWER;
+      const sp = Math.hypot(vx, vy);
+      if (sp > 16) { vx *= 16 / sp; vy *= 16 / sp; }
+      this.launchAim.vx = vx; this.launchAim.vy = vy;
+      return;
+    }
+    if (this.gizmo) {
+      const g = this.gizmo;
+      if (g.type === 'rotate') {
+        const a = Math.atan2(wy - g.cy, wx - g.cx);
+        let d = a - g.lastAngle;
+        if (d > Math.PI) d -= Math.PI * 2;
+        if (d < -Math.PI) d += Math.PI * 2;
+        this.rotateBody(g.body, d);
+        g.lastAngle = a;
+      } else {
+        const dist = Math.max(8, Math.hypot(wx - g.cx, wy - g.cy));
+        this.scaleBody(g.body, Math.max(0.85, Math.min(1.18, dist / g.lastDist)));
+        g.lastDist = dist;
+      }
+      return;
+    }
+    if (this.buildDrag) {
+      const { body, offX, offY } = this.buildDrag;
+      const target = this.snapPt(wx + offX, wy + offY);
+      const dx = target.x - body.cx, dy = target.y - body.cy;
+      for (const p of body.parts) { p.x += dx; p.y += dy; p.px = p.x; p.py = p.y; }
+      body.wake();
+      return;
+    }
     if (this.dragging) {
       this.dragging.mx = wx; this.dragging.my = wy;
     }
   }
 
   onUp() {
+    if (this.launchAim) {
+      const { x, y, vx, vy } = this.launchAim;
+      this.launchAim = null;
+      if (Math.hypot(vx, vy) > 0.8) {
+        this.snapshot();
+        const ball = this.world.add(makeBall(x, y, 14, 'steel'));
+        ball.setVel(vx, vy);
+        sfxPlace();
+        this.hooks.onSpawn();
+        this.hooks.onChange();
+      }
+    }
     this.dragging = null;
+    this.buildDrag = null;
+    this.gizmo = null;
     this.panning = null;
+  }
+
+  // predicted flight path for the launch tool (per-second integration)
+  trajectoryPoints(gravity, groundY, steps = 48) {
+    if (!this.launchAim) return [];
+    const { x, y, vx, vy } = this.launchAim;
+    let px = x, py = y;
+    let pvx = vx * 120, pvy = vy * 120; // per-substep -> px/s
+    const dt = 1 / 30;
+    const pts = [{ x: px, y: py }];
+    for (let i = 0; i < steps; i++) {
+      pvy += gravity * dt;
+      px += pvx * dt; py += pvy * dt;
+      pts.push({ x: px, y: py });
+      if (py >= groundY) break;
+    }
+    return pts;
   }
 
   // called each physics tick: spring-grab toward the mouse

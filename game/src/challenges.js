@@ -11,6 +11,7 @@ export const CHALLENGES = [
     title: 'Golden Delivery',
     brief: 'Guide the golden orb into the brass basket. Ramps, springs and fans are your friends — the orb must come to rest inside the basket.',
     par: { time: 45, parts: 6 },
+    zone: { x: 440, y: -46, w: 120, h: 92 }, // brass basket interior, y relative to ground
     build(world) {
       const g = world.groundY;
       world.add(makeStaticBox(-380, g - 300, 320, 14, 'stone', 0.28));
@@ -26,7 +27,9 @@ export const CHALLENGES = [
       const orb = world.bodies.find(b => b.tag === 'orb');
       if (!orb) return false;
       const inBasket = orb.cx > 390 && orb.cx < 490 && orb.cy > world.groundY - 90;
+      state.inZone = inBasket;
       if (inBasket && orb.speed < 1.2) { state.hold = (state.hold || 0) + 1 / 60; } else state.hold = 0;
+      state.progress = Math.min(1, (state.hold || 0) / 1);
       return state.hold > 1;
     },
   },
@@ -48,9 +51,12 @@ export const CHALLENGES = [
       t1.tag = t2.tag = t3.tag = 'target';
       world.add(makeStaticBox(-320, g - 160, 260, 14, 'stone', 0.4));
     },
-    check(world) {
+    check(world, state) {
       const targets = world.bodies.filter(b => b.tag === 'target');
-      return targets.length > 0 && targets.every(t => t.cy > world.groundY - 60);
+      if (targets.length === 0) return false;
+      const down = targets.filter(t => t.cy > world.groundY - 60).length;
+      state.progress = down / targets.length;
+      return down === targets.length;
     },
   },
   {
@@ -72,7 +78,9 @@ export const CHALLENGES = [
       const orb = world.bodies.find(b => b.tag === 'orb');
       if (!orb) return false;
       const onPad = orb.cx > 380 && orb.cx < 480 && orb.cy < world.groundY - 170;
+      state.inZone = onPad;
       if (onPad && orb.speed < 2) { state.hold = (state.hold || 0) + 1 / 60; } else state.hold = 0;
+      state.progress = Math.min(1, (state.hold || 0) / 0.8);
       return state.hold > 0.8;
     },
   },

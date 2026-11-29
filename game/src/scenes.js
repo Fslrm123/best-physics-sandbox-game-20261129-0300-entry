@@ -145,3 +145,16 @@ export function buildPreset(world, key) {
   const p = PRESETS[key];
   if (p) p.build(world);
 }
+
+// starter kit: a small set of versatile parts dropped near (cx, groundY)
+// without clearing the scene — instant material for free-sandbox play
+export function spawnStarter(world, cx, groundY) {
+  const g = groundY;
+  const spring = world.add(makeStaticBox(cx + 130, g - 8, 90, 16, 'rubber', 0, 'spring'));
+  spring.bouncePad = 0.9;
+  world.add(makeBox(cx - 150, g - 23, 44, 44, 'wood'));
+  world.add(makeBox(cx - 150, g - 69, 44, 44, 'wood'));
+  world.add(makeBox(cx - 60, g - 120, 150, 14, 'wood', -0.25, 'plank'));
+  world.add(makeBall(cx - 130, g - 130, 16, 'wood'));
+  world.add(makeBall(cx + 40, g - 60, 15, 'rubber'));
+}

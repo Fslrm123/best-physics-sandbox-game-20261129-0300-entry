@@ -10,11 +10,11 @@ const TOOL_GROUPS = [
   { name: 'Bodies', keys: ['ballWood', 'ballSteel', 'ballBouncy', 'ballBig', 'crate', 'block'] },
   { name: 'Build', keys: ['plank', 'ramp', 'wall', 'spring', 'seesaw'] },
   { name: 'Forces', keys: ['fan', 'magnet', 'well', 'tnt'] },
-  { name: 'Tools', keys: ['grab', 'rope', 'erase', 'pan'] },
+  { name: 'Tools', keys: ['grab', 'launch', 'rope', 'erase', 'pan'] },
 ];
 
 const TOOL_LABELS = {
-  grab: 'Grab', rope: 'Rope', erase: 'Erase', pan: 'Pan',
+  grab: 'Grab', launch: 'Launch', rope: 'Rope', erase: 'Erase', pan: 'Pan',
 };
 
 export function buildUI(game) {
@@ -31,6 +31,19 @@ export function buildUI(game) {
   brand.innerHTML = '<span class="brand-mark">◆</span> GRAVITY ATELIER <span class="brand-sub">physics construction studio</span>';
   top.appendChild(brand);
 
+  // build / simulate mode switch
+  const modeGroup = el('div', 'group mode-switch');
+  const buildBtn = el('button', 'btn', '🔨 Build');
+  buildBtn.id = 'btn-mode-build';
+  buildBtn.title = 'Build mode: freeze physics, drag / rotate / scale / delete parts';
+  buildBtn.onclick = () => { game.setMode('build'); sfxClick(); };
+  const simBtn = el('button', 'btn', '▶ Simulate');
+  simBtn.id = 'btn-mode-sim';
+  simBtn.title = 'Simulate mode: run the physics; Reset restores the starting layout';
+  simBtn.onclick = () => { game.setMode('sim'); sfxClick(); };
+  modeGroup.append(buildBtn, simBtn);
+  top.appendChild(modeGroup);
+
   const transport = el('div', 'group');
   const playBtn = el('button', 'btn primary', '▶ Play');
   playBtn.id = 'btn-play';
@@ -40,9 +53,15 @@ export function buildUI(game) {
   const slowBtn = el('button', 'btn', 'Slow-mo');
   slowBtn.id = 'btn-slow';
   slowBtn.onclick = () => { game.toggleSlow(); sfxClick(); };
-  const undoBtn = el('button', 'btn', 'Undo');
-  undoBtn.onclick = () => { game.tools.undo(); sfxClick(); };
-  transport.append(playBtn, stepBtn, slowBtn, undoBtn);
+  const resetBtn = el('button', 'btn', '↺ Reset');
+  resetBtn.id = 'btn-reset';
+  resetBtn.title = 'Return every part to its starting layout';
+  resetBtn.onclick = () => { game.resetScene(); sfxClick(); };
+  const snapBtn = el('button', 'btn', 'Snap: Off');
+  snapBtn.id = 'btn-snap';
+  snapBtn.title = 'Snap placement and build moves to a 20px grid (G)';
+  snapBtn.onclick = () => { game.toggleSnap(); sfxClick(); };
+  transport.append(playBtn, stepBtn, slowBtn, resetBtn, snapBtn);
   top.appendChild(transport);
 
   const gravGroup = el('div', 'group sliders');
@@ -66,37 +85,52 @@ export function buildUI(game) {
   muteBtn.onclick = () => { game.toggleMute(); };
   top.appendChild(muteBtn);
 
-  // ---- toolbox (left) ----
+  // ---- toolbox (left): two-column grids so every part fits on screen ----
   const box = document.getElementById('toolbox');
   box.appendChild(el('div', 'panel-title', 'Toolbox'));
   for (const group of TOOL_GROUPS) {
     box.appendChild(el('div', 'tool-group', group.name));
+    const grid = el('div', 'tool-grid');
     for (const key of group.keys) {
       const label = PARTS[key] ? PARTS[key].label : TOOL_LABELS[key];
       const b = el('button', 'tool-btn', label);
       b.dataset.tool = key;
       b.onclick = () => { game.setTool(key); sfxClick(); };
-      box.appendChild(b);
+      grid.appendChild(b);
     }
+    box.appendChild(grid);
   }
-  const hint = el('div', 'hint', 'Click to place · Q/E rotate · right-click erases · wheel zooms · Ctrl+D clones · Ctrl+Z undoes');
+  const hint = el('div', 'hint', 'Click to place · Q/E rotate · G snap · right-click erases · wheel zooms · Ctrl+D clones · Ctrl+Z undoes. In Build mode: drag to move, ⟳ handle rotates, corner handle scales.');
   box.appendChild(hint);
 
-  // ---- bottom bar ----
+  // ---- bottom bar: Presets | Edit | File, clearly separated ----
   const bottom = document.getElementById('bottombar');
   const presetGroup = el('div', 'group');
-  presetGroup.appendChild(el('span', 'bar-label', 'Scenes'));
+  presetGroup.appendChild(el('span', 'bar-label', 'Presets'));
   for (const [key, preset] of Object.entries(PRESETS)) {
     const b = el('button', 'btn', preset.label);
     b.onclick = () => { game.loadPreset(key); sfxClick(); };
     presetGroup.appendChild(b);
   }
+  const kitBtn = el('button', 'btn', '+ Starter Kit');
+  kitBtn.title = 'Drop a few versatile parts on the floor without clearing the scene';
+  kitBtn.onclick = () => { game.addStarterKit(); sfxClick(); };
+  presetGroup.appendChild(kitBtn);
+  bottom.appendChild(presetGroup);
+  bottom.appendChild(el('div', 'bar-sep'));
+
+  const editGroup = el('div', 'group');
+  editGroup.appendChild(el('span', 'bar-label', 'Edit'));
+  const undoBtn = el('button', 'btn', 'Undo');
+  undoBtn.onclick = () => { game.tools.undo(); sfxClick(); };
   const clearBtn = el('button', 'btn danger', 'Clear');
   clearBtn.onclick = () => { game.clearScene(); sfxClick(); };
-  presetGroup.appendChild(clearBtn);
-  bottom.appendChild(presetGroup);
+  editGroup.append(undoBtn, clearBtn);
+  bottom.appendChild(editGroup);
+  bottom.appendChild(el('div', 'bar-sep'));
 
   const saveGroup = el('div', 'group');
+  saveGroup.appendChild(el('span', 'bar-label', 'File'));
   const saveBtn = el('button', 'btn', 'Save');
   saveBtn.onclick = () => { game.saveScene(); sfxClick(); };
   const loadBtn = el('button', 'btn', 'Load');
@@ -126,6 +160,9 @@ export function buildUI(game) {
   const brief = el('div', 'challenge-brief', 'Pick a challenge, or build freely in the sandbox. Parts you place during a challenge count against your star rating.');
   brief.id = 'challenge-brief';
   panel.appendChild(brief);
+  const parLine = el('div', 'challenge-par', '★ finish · ★★ beat the par time · ★★★ stay under the par parts');
+  parLine.id = 'ch-par';
+  panel.appendChild(parLine);
   const stats = el('div', 'challenge-stats');
   stats.innerHTML = '<div>Time <b id="ch-time">0.0s</b></div><div>Parts <b id="ch-parts">0</b></div><div>Stars <b id="ch-stars">—</b></div>';
   panel.appendChild(stats);
@@ -136,9 +173,25 @@ export function buildUI(game) {
   sandboxBtn.onclick = () => { game.toSandbox(); sfxClick(); };
   panel.appendChild(sandboxBtn);
 
-  // ---- win banner ----
+  // ---- win banner: summary + Retry / Next Challenge / Keep Building ----
   const banner = document.getElementById('win-banner');
-  banner.querySelector('button').onclick = () => { banner.classList.remove('show'); sfxClick(); };
+  banner.innerHTML =
+    '<div class="win-title">Challenge complete!</div>' +
+    '<div class="win-stars">★★★</div>' +
+    '<div class="win-sub"></div>' +
+    '<div class="win-actions">' +
+    '<button class="btn" id="win-retry">↺ Retry</button>' +
+    '<button class="btn primary" id="win-next">Next Challenge →</button>' +
+    '<button class="btn" id="win-keep">Keep Building</button>' +
+    '</div>';
+  banner.querySelector('#win-retry').onclick = () => { banner.classList.remove('show'); game.retryChallenge(); sfxClick(); };
+  banner.querySelector('#win-next').onclick = () => { banner.classList.remove('show'); game.nextChallenge(); sfxClick(); };
+  banner.querySelector('#win-keep').onclick = () => { banner.classList.remove('show'); sfxClick(); };
+
+  // ---- toast (file-operation confirmations) ----
+  const toast = el('div', '', '');
+  toast.id = 'toast';
+  document.body.appendChild(toast);
 
   refreshToolButtons(game);
 }
@@ -149,11 +202,20 @@ export function refreshToolButtons(game) {
   });
   document.querySelectorAll('.challenge-btn').forEach(b => {
     b.classList.toggle('active', game.challenge && b.dataset.challenge === game.challenge.def.id);
+    const def = CHALLENGES.find(c => c.id === b.dataset.challenge);
+    const earned = game.stars ? (game.stars[b.dataset.challenge] || 0) : 0;
+    b.textContent = def.title + (earned ? '  ' + '★'.repeat(earned) + '☆'.repeat(3 - earned) : '');
   });
+  const buildBtn = document.getElementById('btn-mode-build');
+  if (buildBtn) buildBtn.classList.toggle('active', game.mode === 'build');
+  const simBtn = document.getElementById('btn-mode-sim');
+  if (simBtn) simBtn.classList.toggle('active', game.mode === 'sim');
   const playBtn = document.getElementById('btn-play');
-  if (playBtn) playBtn.textContent = game.playing ? '❚❚ Pause' : '▶ Play';
+  if (playBtn) playBtn.textContent = game.mode === 'build' ? '▶ Simulate' : (game.playing ? '❚❚ Pause' : '▶ Play');
   const slowBtn = document.getElementById('btn-slow');
   if (slowBtn) slowBtn.classList.toggle('active', game.slowMo);
+  const snapBtn = document.getElementById('btn-snap');
+  if (snapBtn) { snapBtn.textContent = game.tools.snap ? 'Snap: On' : 'Snap: Off'; snapBtn.classList.toggle('active', game.tools.snap); }
   const muteBtn = document.getElementById('btn-mute');
   if (muteBtn) muteBtn.textContent = game.muted ? 'Sound: Off' : 'Sound: On';
 }
@@ -163,10 +225,34 @@ export function setStatus(text) {
   if (s) s.textContent = text;
 }
 
-export function showWin(title, stars, seconds) {
+let toastTimer = null;
+export function showToast(text, ok = true) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = text;
+  t.className = ok ? 'show' : 'show error';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 2600);
+}
+
+export function showWin(title, stars, seconds, partsUsed = 0, def = null) {
   const banner = document.getElementById('win-banner');
   banner.querySelector('.win-title').textContent = title + ' complete!';
   banner.querySelector('.win-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
-  banner.querySelector('.win-sub').textContent = `Finished in ${seconds.toFixed(1)}s — the studio applauds your engineering.`;
+  let sub = `Finished in ${seconds.toFixed(1)}s with ${partsUsed} part${partsUsed === 1 ? '' : 's'} placed.`;
+  if (def && stars < 3) {
+    const hints = [];
+    if (seconds > def.par.time) hints.push(`beat ${def.par.time}s`);
+    if (partsUsed > def.par.parts) hints.push(`use ≤ ${def.par.parts} parts`);
+    if (hints.length) sub += ` For another star: ${hints.join(' · ')}.`;
+  } else if (stars === 3) {
+    sub += ' A flawless build — the studio applauds your engineering.';
+  }
+  banner.querySelector('.win-sub').textContent = sub;
+  const nextBtn = banner.querySelector('#win-next');
+  if (nextBtn && def) {
+    const i = CHALLENGES.findIndex(c => c.id === def.id);
+    nextBtn.style.display = i >= 0 && i < CHALLENGES.length - 1 ? '' : 'none';
+  }
   banner.classList.add('show');
 }

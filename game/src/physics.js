@@ -45,7 +45,9 @@ export class Body {
     this.tag = '';              // challenge bookkeeping ('orb', 'target', ...)
     this.dead = false;
     this.bouncePad = 0;         // >0: trampoline boost strength
+    this.squash = 0;            // spring-pad compression 0..1 (rendering)
     this.flash = 0;             // impact flash for rendering
+    this.trail = [];            // recent positions (ghost trail, rendering)
   }
   get cx() { let s = 0; for (const p of this.parts) s += p.x; return s / this.parts.length; }
   get cy() { let s = 0; for (const p of this.parts) s += p.y; return s / this.parts.length; }
@@ -231,7 +233,10 @@ export class World {
 
     // sleep bookkeeping
     for (const b of this.bodies) {
-      if (b.isStatic || b.dead) continue;
+      if (b.dead) continue;
+      // spring pads are static but their squash animation still decays
+      if (b.squash > 0) b.squash = Math.max(0, b.squash - dt * 5);
+      if (b.isStatic) continue;
       if (b.speed < 0.35) {
         b.sleepTimer += dt;
         if (b.sleepTimer > 0.6) { b.sleeping = true; for (const p of b.parts) { p.px = p.x; p.py = p.y; } }
@@ -443,7 +448,10 @@ function collideCircleBox(world, ball, box, fric, rest) {
 
   // trampoline boost
   let useRest = rest;
-  if (box.bouncePad > 0 && ny < -0.3) useRest = Math.min(1.6, rest + box.bouncePad);
+  if (box.bouncePad > 0 && ny < -0.3) {
+    useRest = Math.min(1.6, rest + box.bouncePad);
+    box.squash = 1; // visible spring compression
+  }
 
   const rel = c.vx * nx + c.vy * ny;
   const total = c.invMass + best.A.invMass + best.B.invMass;
@@ -495,6 +503,7 @@ function pushCornersOut(world, src, dst, fric, rest) {
     const d = Math.hypot(dx, dy) || 0.001;
     const nx = dx / d, ny = dy / d;
     const depth = best.d + 0.5;
+    if (dst.bouncePad > 0) dst.squash = 1; // box landing on a spring pad
     const total = p.invMass + best.A.invMass + best.B.invMass;
     if (total === 0) continue;
     p.x += nx * depth * (p.invMass / total);

@@ -5,6 +5,7 @@
 
 import { buildPreset, spawnPart } from './scenes.js';
 import { makeBall, makeBox, makeStaticBox } from './physics.js';
+import { refreshToolButtons } from './ui.js';
 
 const FIXED = 1 / 60;
 
@@ -36,7 +37,7 @@ export function applyShot(game) {
     spawnPart(world, 'ramp', -60, g - 190, -0.35);
     spawnPart(world, 'spring', 190, g - 10);
     spawnPart(world, 'fan', -640, g - 330);
-    game.cam.x = 0; game.cam.y = -180; game.cam.zoom = 0.9;
+    game.cam.x = 40; game.cam.y = -180; game.cam.zoom = 0.82;
     runSteps(game, 95);
   } else if (shot === 'collapse') {
     buildPreset(world, 'collapse');
@@ -58,12 +59,18 @@ export function applyShot(game) {
     spawnPart(world, 'well', 360, g - 260);
     world.add(makeBall(300, g - 200, 14, 'wood'));
     world.add(makeBall(430, g - 320, 14, 'rubber'));
-    spawnPart(world, 'plank', 40, g - 90, -0.3);
+    const plank = spawnPart(world, 'plank', 40, g - 90, -0.3);
     spawnPart(world, 'tnt', 560, g - 24);
     world.add(makeBox(560, g - 72, 44, 44, 'wood'));
     world.add(makeBox(560, g - 118, 44, 44, 'wood'));
     game.cam.x = 40; game.cam.y = -190; game.cam.zoom = 0.88;
     runSteps(game, 45);
+    // stage the shot in build mode with the plank selected: gizmo visible
+    game.mode = 'build';
+    game.tools.mode = 'grab';
+    game.tools.selected = plank;
+    game.tools.snap = true;
+    refreshToolButtons(game);
   }
   game.playing = false;
   game.shotMode = true;
