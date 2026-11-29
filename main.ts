@@ -1,3 +1,44 @@
+// ============================================================================
+// GRAVITY ATELIER — Physics Construction Studio
+// Entry for make.fun competition best-physics-sandbox-game-20261129-0300.
+//
+// A 2D physics sandbox built around a hand-written Verlet engine (particle-
+// and-constraint rigid bodies: balls, boxes, planks; distance and rope
+// joints; force fields for fans, magnets and gravity wells). Players build
+// contraptions in Build mode (drag, rotate/scale gizmo, snap-to-grid,
+// slingshot launch with trajectory preview), then run them in Simulate mode
+// with pause/step/slow-motion and a reset back to the staged layout.
+//
+// Five scored challenges (Golden Delivery, Demolition Crew, Bridge the Gap,
+// Through the Ring, Balance Act) with transparent 1-3 star thresholds, plus
+// a free sandbox with one-click presets (Domino Run, Marble Machine, Tower
+// Collapse, Catapult) and JSON export/import of scenes. Everything runs
+// offline from game/ with no libraries and no network requests; all sound
+// is synthesized with WebAudio.
+//
+// This entrypoint copies game/ and screenshots/ beside this file into the
+// output directory and writes dossier.json for the judge, exactly as the
+// kit starter did — the studio itself lives under game/.
+// ============================================================================
+
+/** Metadata describing this entry; logged at startup and kept with the build. */
+const ENTRY = {
+  title: 'GRAVITY ATELIER — Physics Construction Studio',
+  competition: 'best-physics-sandbox-game-20261129-0300',
+  engine: 'custom Verlet physics (Canvas 2D, no libraries)',
+  modes: ['Build', 'Simulate', 'Challenges', 'Free Sandbox'],
+  features: [
+    '18 parts + 4 tools (balls, crates, planks, springs, seesaws, fans, magnets, gravity wells, TNT)',
+    'gravity presets from Moon to Jupiter plus Zero-G, wind slider, camera pan/zoom',
+    '5 challenges with star thresholds and persistent star ratings',
+    'preset contraptions, localStorage save/load, JSON export/import',
+    'procedural materials, particle juice, WebAudio synth sound',
+  ],
+} as const;
+
+console.log(`[gravity-atelier] handing in "${ENTRY.title}" for ${ENTRY.competition}`);
+console.log(`[gravity-atelier] engine: ${ENTRY.engine}; modes: ${ENTRY.modes.join(', ')}`);
+
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
