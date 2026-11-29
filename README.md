@@ -10,7 +10,7 @@ A complete 2D physics sandbox game built with a custom Verlet engine on Canvas 2
 
 Every sound is synthesized with WebAudio; every texture is drawn procedurally. The simulation uses particle-and-constraint rigid bodies with friction, restitution, sleeping and stable stacking.
 
-Entered in the make.fun bounty *Make the best physics sandbox game* (best-physics-sandbox-game-20261129-0300).
+Entered in the make.fun bounty *Make the best physics sandbox game* (best-physics-sandbox-game-20261129-0300): https://make.fun/bounty/best-physics-sandbox-game-20261129-0300
 
 Join make.fun with my referral: https://make.fun/r/3v2j7j85
 
