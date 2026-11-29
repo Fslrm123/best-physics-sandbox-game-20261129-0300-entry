@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravity Atelier — Physics Construction Studio</title>
+<style>
+  :root {
+    --ink: #e8eef4;
+    --muted: #93a5b5;
+    --panel: rgba(18, 26, 37, 0.92);
+    --panel-edge: rgba(94, 234, 212, 0.22);
+    --brass: #c9a45c;
+    --teal: #2dd4bf;
+    --teal-dark: #0f766e;
+    --danger: #e05a4e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #10161f; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); }
+  #game { position: fixed; inset: 0; display: block; touch-action: none; cursor: crosshair; }
+  button { font: inherit; cursor: pointer; }
+  .btn {
+    background: #22303f; color: var(--ink); border: 1px solid #35485c;
+    border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 600;
+    transition: background .15s, border-color .15s;
+  }
+  .btn:hover { background: #2b3f52; }
+  .btn.primary { background: var(--teal-dark); border-color: var(--teal); color: #eafffb; }
+  .btn.primary:hover { background: #14917f; }
+  .btn.danger { border-color: var(--danger); color: #ffb3ab; }
+  .btn.active { background: var(--teal-dark); border-color: var(--teal); }
+  .btn.wide { width: 100%; margin-top: 10px; }
+
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 56px;
+    display: flex; align-items: center; gap: 18px; padding: 0 14px;
+    background: var(--panel); border-bottom: 1px solid var(--panel-edge);
+    z-index: 10;
+  }
+  .brand { font-weight: 800; letter-spacing: 1.5px; font-size: 16px; white-space: nowrap; }
+  .brand-mark { color: var(--brass); }
+  .brand-sub { display: block; font-size: 10px; font-weight: 500; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+  .group { display: flex; align-items: center; gap: 8px; }
+  .group.sliders { margin-left: auto; }
+  .slider-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  select, input[type=range] { accent-color: var(--teal); }
+  select { background: #22303f; color: var(--ink); border: 1px solid #35485c; border-radius: 8px; padding: 6px; font-size: 13px; }
+  input[type=range] { width: 110px; }
+
+  #toolbox {
+    position: fixed; left: 12px; top: 68px; width: 168px;
+    background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 12px;
+    padding: 10px; z-index: 10; max-height: calc(100vh - 150px); overflow-y: auto;
+  }
+  .panel-title { font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--brass); margin-bottom: 8px; }
+  .tool-group { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin: 10px 0 5px; }
+  .tool-btn {
+    display: block; width: 100%; text-align: left; margin-bottom: 3px;
+    background: #1d2a39; color: var(--ink); border: 1px solid #2e4156;
+    border-radius: 7px; padding: 5px 9px; font-size: 12px; font-weight: 600;
+  }
+  .tool-btn:hover { background: #26374a; }
+  .tool-btn.active { background: var(--teal-dark); border-color: var(--teal); color: #eafffb; }
+  .hint { font-size: 11px; line-height: 1.5; color: var(--muted); margin-top: 12px; border-top: 1px solid #2e4156; padding-top: 8px; }
+
+  #challenge-panel {
+    position: fixed; right: 12px; top: 68px; width: 240px;
+    background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 12px;
+    padding: 12px; z-index: 10;
+  }
+  .challenge-list { display: flex; flex-direction: column; gap: 5px; }
+  .challenge-btn {
+    text-align: left; background: #1d2a39; color: var(--ink); border: 1px solid #2e4156;
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; font-weight: 700;
+  }
+  .challenge-btn:hover { background: #26374a; }
+  .challenge-btn.active { background: #6b5320; border-color: var(--brass); color: #ffeec2; }
+  .challenge-brief { font-size: 12.5px; line-height: 1.55; color: #c7d3de; margin-top: 10px; min-height: 58px; }
+  .challenge-stats { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .challenge-stats b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .progress-wrap { height: 8px; background: #1d2a39; border-radius: 4px; margin-top: 8px; overflow: hidden; }
+  #ch-progress { height: 100%; width: 0%; background: linear-gradient(90deg, var(--teal), var(--brass)); transition: width .2s; }
+
+  #bottombar {
+    position: fixed; left: 0; right: 0; bottom: 0; min-height: 52px;
+    display: flex; align-items: center; gap: 20px; padding: 8px 14px;
+    background: var(--panel); border-top: 1px solid var(--panel-edge); z-index: 10;
+    flex-wrap: wrap;
+  }
+  .bar-label { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--brass); }
+  .status-line { font-size: 12.5px; color: var(--muted); margin-left: auto; }
+
+  #win-banner {
+    position: fixed; left: 50%; top: 96px; transform: translate(-50%, -16px);
+    background: linear-gradient(160deg, #2a2113, #1c2431); border: 1px solid var(--brass);
+    border-radius: 14px; padding: 18px 28px; text-align: center; z-index: 20;
+    opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.55);
+  }
+  #win-banner.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .win-title { font-size: 22px; font-weight: 800; letter-spacing: 1px; }
+  .win-stars { font-size: 30px; color: var(--brass); letter-spacing: 6px; margin: 4px 0; }
+  .win-sub { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+
+  @media (max-width: 900px) {
+    #challenge-panel { display: none; }
+    #toolbox { width: 140px; }
+    .brand-sub { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Gravity Atelier: build physics contraptions from parts and watch them move"></canvas>
+<div id="topbar"></div>
+<div id="toolbox"></div>
+<div id="challenge-panel"></div>
+<div id="bottombar"></div>
+<div id="win-banner">
+  <div class="win-title">Challenge complete!</div>
+  <div class="win-stars">★★★</div>
+  <div class="win-sub"></div>
+  <button class="btn primary">Keep building</button>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
