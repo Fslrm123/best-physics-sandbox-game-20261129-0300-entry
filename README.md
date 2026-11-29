@@ -1,8 +1,8 @@
 # Gravity Atelier — Physics Construction Studio
 
-![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/Fslrm123/best-physics-sandbox-game-20261129-0300-entry/rank.svg)
-![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/Fslrm123/best-physics-sandbox-game-20261129-0300-entry/reward.svg)
-![make.fun](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)
+[![make.fun · best-physics-sandbox-game-20261129-0300](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+[![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/Fslrm123/best-physics-sandbox-game-20261129-0300-entry/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+[![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/Fslrm123/best-physics-sandbox-game-20261129-0300-entry/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
 
 A complete 2D physics sandbox game built with a custom Verlet engine on Canvas 2D — no libraries, no network requests, plays offline in a desktop browser.
 
